@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>영어회의 통역</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* VOICE  work tool, calm and exact, used for an hour at a stretch
+   IDEA   an interpreter's caption booth: English in, Korean subtitles out, a margin notebook beside it
+   PICTURE the live caption stage itself, each line a pair of English and Korean
+   COLOUR white ground, ink #10131a, carmine #c1121f for live/record, prussian #0b4f8a for English and links
+   TYPE   Literata 600 for titles, Noto Sans KR for everything read
+   LAYOUT laptop: captions 2/3 + notebook 1/3; phone: captions full, notebook as a bottom sheet */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e9ecf2);--mut:light-dark(#5d6573,#97a0ae);--line:light-dark(#e3e6ec,#262c36);--pan:light-dark(#f5f7fa,#161b23);--red:light-dark(#c1121f,#ff5a66);--blu:light-dark(#0b4f8a,#7fb6ec);--fs:19px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+h1,h2,h3{font-family:Literata,"Noto Sans KR",serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,5vw,44px);text-wrap:balance}
+h2{font-size:20px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button:hover{border-color:var(--mut)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--blu);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.rec{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+input,textarea,select{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+label{display:block;font-size:14px;color:var(--mut);margin:0 0 14px}
+label>input,label>textarea,label>select{margin-top:6px;color:var(--ink)}
+.opt{font-size:13px;color:var(--mut)}
+.mut{color:var(--mut)}
+.hide{display:none!important}
+.view{display:none;height:100%;height:100dvh}
+.view.on{display:flex;flex-direction:column}
+.pad{padding:clamp(20px,4vw,48px) max(4vw,16px)}
+
+/* 준비 화면 */
+#home{overflow-y:auto}
+.homeGrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(20px,4vw,56px);max-width:1180px;width:100%;margin:0 auto}
+.lead{margin:10px 0 24px;color:var(--mut);max-width:56ch}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.att{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;margin-bottom:8px}
+.att button{padding:0;color:var(--mut)}
+.attHead{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mut);margin-bottom:8px}
+.go{width:100%;min-height:54px;font-size:17px;margin-top:6px}
+.note{font-size:14px;line-height:1.6;padding:12px 14px;border-left:3px solid var(--red);background:var(--pan);margin-top:14px}
+.hist{border-top:2px solid var(--ink);margin-top:14px}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.hrow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow small{color:var(--mut);white-space:nowrap}
+.hrow .open{border:0;padding:0;text-align:left;min-height:0;background:none}
+.del{min-height:36px;font-size:13px;color:var(--mut)}
+.del.sure{color:var(--red);border-color:var(--red)}
+
+/* 회의 중 */
+.top{display:flex;align-items:center;gap:12px;padding:10px max(2vw,16px);padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+.top h2{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+.dot.live{background:var(--red);animation:pulse 1.3s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.dot.live{animation:none}}
+.clock{font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap}
+.tools{display:flex;gap:6px}
+.tools button{min-width:44px;padding:0 10px;font-size:14px}
+.tools button.on{border-color:var(--blu);color:var(--blu)}
+.stage{flex:1;display:grid;grid-template-columns:minmax(0,2fr) minmax(320px,1fr);min-height:0}
+.capCol{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.spk{display:flex;gap:6px;overflow-x:auto;padding:8px max(2vw,16px);border-bottom:1px solid var(--line);align-items:center}
+.spk span{font-size:13px;color:var(--mut);flex:none}
+.spk button{flex:none;min-height:34px;border-radius:99px;font-size:14px;padding:0 12px}
+.spk button.on{background:var(--blu);border-color:var(--blu);color:#fff}
+#log{flex:1;overflow-y:auto;padding:8px max(2vw,16px) 24px;font-size:var(--fs)}
+.ln{padding:12px 0;border-bottom:1px solid var(--line)}
+.meta{font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:baseline}
+.who{border:0;background:none;padding:0;min-height:0;color:var(--blu);font-weight:700;font-size:13px}
+.en{color:var(--blu);line-height:1.45}
+.ko{font-weight:500;margin-top:3px;line-height:1.5}
+.ko.wait{color:var(--mut);font-weight:400}
+.ko.err{color:var(--red);font-weight:400;cursor:pointer}
+body.noEn #log .en{display:none}
+.empty{color:var(--mut);text-align:center;padding:18vh 16px;line-height:1.8}
+#interim{padding:0 max(2vw,16px);color:var(--mut);font-style:italic;font-size:calc(var(--fs) - 2px)}
+#interim:not(:empty){padding-block:8px;border-top:1px dashed var(--line)}
+.dock{display:flex;gap:10px;align-items:center;padding:10px max(2vw,16px);padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#play{min-width:132px;font-size:17px}
+#typed{flex:1}
+.sheetBtns{display:none}
+
+/* 노트 (요약 / 답변 추천) */
+.side{display:flex;flex-direction:column;min-height:0;background:var(--pan)}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:none;border-bottom:3px solid transparent;font-weight:500;color:var(--mut)}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.pane{flex:1;overflow-y:auto;padding:16px}
+.pane h3{font-size:15px;margin:18px 0 6px;font-family:"Noto Sans KR",sans-serif;font-weight:700}
+.pane ul{margin:0;padding-left:20px}
+.pane li{margin:4px 0}
+.gist{font-size:17px;font-weight:500;margin:0}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.row .mut{font-size:13px}
+.sug{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+.sug .lab{font-size:13px;color:var(--mut)}
+.sug .say{font-size:18px;font-weight:500;margin:4px 0;color:var(--ink)}
+.sug .mean{color:var(--mut);font-size:15px}
+.sug button{min-height:36px;font-size:13px;margin-top:8px}
+.busy{color:var(--mut);font-size:15px}
+.x{display:none}
+.scrim{display:none}
+.txHead{margin-top:62px}
+
+/* 회의 종료 */
+#done{overflow-y:auto}
+.doneGrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(20px,4vw,48px);max-width:1180px;width:100%;margin:0 auto}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#mins{border-top:2px solid var(--ink);padding-top:12px;min-height:200px}
+#mins h3{font-size:21px;margin:22px 0 8px}
+#mins h4{font-size:16px;margin:18px 0 6px}
+#mins p{margin:6px 0}
+#mins ul{margin:4px 0;padding-left:22px}
+#tx{border-top:2px solid var(--ink);padding-top:4px;font-size:15px;max-height:none}
+#tx .ln{padding:8px 0}
+
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);width:min(560px,92vw);padding:20px}
+dialog::backdrop{background:#0008}
+dialog textarea{height:40vh;font-size:14px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center;z-index:9}
+.toast.on{opacity:1}
+
+@media (max-width:860px){
+  .homeGrid,.doneGrid{grid-template-columns:minmax(0,1fr)}
+  .stage{grid-template-columns:minmax(0,1fr)}
+  .capCol{border-right:0}
+  .side{position:fixed;left:0;right:0;bottom:0;height:72%;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 30px #0003;transform:translateY(102%);transition:transform .25s;z-index:5}
+  .side.open{transform:none}
+  .scrim{position:fixed;inset:0;background:#0006;z-index:4}
+  .side.open~.scrim{display:block}
+  .x{display:block;flex:none!important;padding:0 16px;border:0;background:none;color:var(--mut)}
+  .sheetBtns{display:flex;gap:8px}
+  .sheetBtns button{padding:0 12px}
+  #typedWrap{display:none!important}
+  .dock{justify-content:space-between}
+  .txHead{margin-top:28px}
+}
+@media (max-width:600px){
+  :root{--fs:18px}
+  .pad{padding:20px 16px max(28px,env(safe-area-inset-bottom))}
+  .lead{margin:8px 0 18px;font-size:15px}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .att{grid-template-columns:minmax(0,1fr) 44px;row-gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+  .att input:nth-child(2){grid-row:2;grid-column:1}
+  .att button{grid-row:1/3;grid-column:2}
+  .top{flex-wrap:wrap;gap:6px 10px;padding-inline:12px}
+  .top h2{font-size:17px;flex:1 1 calc(100% - 30px)}
+  .clock{margin-right:auto;padding-left:20px}
+  .tools{justify-content:flex-end;gap:6px}
+  .tools button{min-width:44px;min-height:38px;padding:0 10px}
+  .clock{font-size:15px}
+  .spk{padding-inline:12px}
+  #log{padding-inline:14px}
+  .ln{padding:10px 0}
+  #interim{padding-inline:14px}
+  .dock{padding-inline:12px;gap:8px}
+  #play{flex:1;min-width:0;min-height:52px}
+  .sheetBtns button{min-height:52px;padding:0 12px}
+  .side{height:78%}
+  .pane{padding:14px}
+  .sug .say{font-size:17px}
+  .row button{flex:1 1 auto}
+  .seg button{flex:1}
+  #mins h3{font-size:19px}
+}
+.hand{margin-top:18px;padding:14px;border:1px dashed var(--line);border-radius:12px;font-size:14px}
+.hand p{margin:0 0 10px;color:var(--mut)}
+.lnk{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--blu);text-decoration:none;border:1px solid var(--line);border-radius:10px}
+.lnk:hover{border-color:var(--mut)}
+#bank .seg{margin:10px 0 0}
+#bank .seg button{min-height:36px;font-size:13px;padding:0 10px;flex:none}
+</style>
+<body>
+
+<!-- 1. 회의 준비 -->
+<section id="home" class="view on">
+  <div class="pad homeGrid">
+    <div>
+      <h1>영어회의 통역</h1>
+      <p class="lead">영어로 말하는 내용을 받아쓰고, 문장마다 한국어 번역을 바로 아래에 보여줍니다. 회의 중에는 요약과 답변 추천을, 끝나면 회의록을 만들어 줍니다. 로그인이나 결제 없이 브라우저만으로 동작합니다.</p>
+      <label>회의 제목<input id="fTitle" placeholder="예: 3분기 공급 일정 회의"></label>
+      <label>주제 · 자주 나오는 용어 <span class="opt">선택</span><textarea id="fTopic" rows="2" placeholder="예: 납기 조정, PO, yield, ramp-up"></textarea></label>
+      <div class="two">
+        <label>내 이름 <span class="opt">선택</span><input id="fMe" placeholder="Minsu Kim"></label>
+        <label>내 역할 <span class="opt">선택</span><input id="fMeRole" placeholder="구매팀 매니저"></label>
+      </div>
+      <div class="attHead"><span>참석자 <span class="opt">선택 · 이름과 소속/역할</span></span><button id="addAtt" type="button">+ 추가</button></div>
+      <div id="attList"></div>
+      <label>억양<select id="fLang">
+        <option value="en-US">미국 영어</option><option value="en-GB">영국 영어</option>
+        <option value="en-AU">호주 영어</option><option value="en-IN">인도 영어</option><option value="en">기타 영어</option>
+      </select></label>
+      <button id="start" class="pri go" type="button">회의 시작</button>
+      <p id="capNote" class="note hide"></p>
+      <p id="engine" class="mut" style="font-size:13px;margin-top:14px"></p>
+    </div>
+    <div>
+      <h2>지난 회의</h2>
+      <p class="mut" style="font-size:14px;margin:6px 0 0">이 기기의 이 브라우저에만 저장됩니다. 브라우저 데이터를 지우면 함께 지워집니다.</p>
+      <div id="hist" class="hist"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. 회의 중 -->
+<section id="live" class="view">
+  <div class="top">
+    <span id="dot" class="dot"></span>
+    <h2 id="lvTitle">회의</h2>
+    <span id="clock" class="clock">00:00</span>
+    <div class="tools">
+      <button id="fsBtn" type="button" title="글자 크기">가+</button>
+      <button id="enBtn" type="button" class="on" title="영어 원문 표시">EN</button>
+      <button id="endBtn" type="button">종료</button>
+    </div>
+  </div>
+  <div class="stage">
+    <div class="capCol">
+      <div id="spk" class="spk"></div>
+      <div id="log"></div>
+      <div id="interim"></div>
+      <div class="dock">
+        <button id="play" class="rec" type="button">● 시작</button>
+        <div id="typedWrap" style="flex:1;display:flex;gap:8px"><input id="typed" placeholder="직접 입력 (영어 문장, Enter)"></div>
+        <div class="sheetBtns"><button id="openSum" type="button">요약</button><button id="openRep" type="button">답변 추천</button></div>
+      </div>
+    </div>
+    <aside id="side" class="side">
+      <div class="tabs"><button id="tSum" class="on" type="button">요약</button><button id="tRep" type="button">답변 추천</button><button class="x" id="closeSide" type="button">닫기</button></div>
+      <div id="pSum" class="pane">
+        <div class="row"><button id="sumBtn" type="button">요약 갱신</button><span id="sumAt" class="mut"></span></div>
+        <div id="sumBody"></div>
+      </div>
+      <div id="pRep" class="pane hide">
+        <label>하고 싶은 말 <span class="opt">한국어로 적으면 영어로 옮겨 줍니다</span><textarea id="intent" rows="2" placeholder="예: 납기를 2주 미룰 수 있는지 묻고 싶습니다"></textarea></label>
+        <button id="repBtn" class="pri" type="button" style="width:100%">영어로 바꾸기</button>
+        <div id="repBody"></div>
+        <div id="bank"></div>
+      </div>
+    </aside>
+    <div id="scrim" class="scrim"></div>
+  </div>
+</section>
+
+<!-- 3. 회의 종료 -->
+<section id="done" class="view">
+  <div class="pad doneGrid">
+    <div>
+      <button id="back" type="button">← 처음으로</button>
+      <h1 id="dnTitle" style="margin-top:18px">회의록</h1>
+      <p id="dnMeta" class="mut"></p>
+      <div class="seg" id="langSeg">
+        <button data-l="ko" class="on" type="button">한국어</button><button data-l="en" type="button">영어</button><button data-l="both" type="button">한·영 함께</button>
+      </div>
+      <div class="row"><button id="minBtn" class="pri" type="button">회의록 작성</button><button id="minStop" class="hide" type="button">중지</button><button id="minCopy" type="button">회의록 복사</button></div>
+      <div id="mins"></div>
+      <div id="minHand"></div>
+    </div>
+    <div>
+      <div class="row txHead"><h2 style="flex:1">전사본</h2><button id="txCopy" type="button">전사본 복사</button></div>
+      <div id="tx"></div>
+    </div>
+  </div>
+</section>
+
+<dialog id="copyDlg"><h2>직접 복사하기</h2><p class="mut">자동 복사가 막혀 있습니다. 아래 글을 길게 눌러 전체 선택 후 복사하세요.</p><textarea id="copyTa" readonly></textarea><div class="row" style="justify-content:flex-end;margin-top:12px"><button id="copyClose" type="button">닫기</button></div></dialog>
+<div id="toast" class="toast"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const mmss = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0'); };
+const today = d => { const t = new Date(d); return t.getFullYear() + '. ' + (t.getMonth() + 1) + '. ' + t.getDate() + '. ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); };
+let toastT;
+const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3600); };
+const show = id => document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
+const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+
+let M = null, running = false, runFrom = 0, buf = '', bufT = null, curSpk = '', fsI = 1, minLang = 'ko', minCtl = null;
+const FS = [16, 19, 22, 26];
+const lines = new Map();
+const isAndroid = /Android/i.test(navigator.userAgent);
+
+/* ── 참석자 입력 ── */
+let att = (ls.get('mtAtt') || [{ name: '', role: '' }]);
+const renderAtt = () => {
+  const box = $('#attList'); box.textContent = '';
+  att.forEach((a, i) => {
+    const r = el('div', 'att');
+    const n = el('input'); n.placeholder = '이름 (예: Tom Baker)'; n.value = a.name; n.id = 'attN' + i; n.oninput = () => a.name = n.value;
+    const ro = el('input'); ro.placeholder = '소속/역할 (예: 고객사 PM)'; ro.value = a.role; ro.id = 'attR' + i; ro.oninput = () => a.role = ro.value;
+    const x = el('button', '', '✕'); x.type = 'button'; x.title = '삭제'; x.onclick = () => { att.splice(i, 1); if (!att.length) att.push({ name: '', role: '' }); renderAtt(); };
+    r.append(n, ro, x); box.append(r);
+  });
+};
+$('#addAtt').onclick = () => { att.push({ name: '', role: '' }); renderAtt(); $('#attN' + (att.length - 1)).focus(); };
+const last = ls.get('mtMe'); if (last) { $('#fMe').value = last.name || ''; $('#fMeRole').value = last.role || ''; $('#fLang').value = last.lang || 'en-US'; }
+renderAtt();
+
+/* ── 회의 정보 → 텍스트 ── */
+const people = () => [M.me.name ? `나: ${M.me.name}${M.me.role ? ' (' + M.me.role + ')' : ''}` : (M.me.role ? '나: ' + M.me.role : '나: (이름 미입력)'), ...M.att.map(a => `- ${a.name}${a.role ? ' (' + a.role + ')' : ''}`)].join('\n');
+const brief = () => `회의 제목: ${M.title}\n주제·용어: ${M.topic || '(없음)'}\n참석자:\n${people()}`;
+const briefEn = () => `Meeting title: ${M.title}\nTopic/terms: ${M.topic || '(none)'}\nAttendees: ${[M.me.name || 'me', ...M.att.map(a => a.name + (a.role ? ' (' + a.role + ')' : ''))].join(', ')}`;
+const txLine = x => `[${mmss(x.t)}]${x.s ? ' ' + x.s + ':' : ''} ${x.en}`;
+const transcript = (arr, max) => { let t = arr.map(txLine).join('\n'); if (max && t.length > max) t = '…(earlier part omitted)\n' + t.slice(t.length - max); return t; };
+
+/* ══ 번역 엔진: 구글 무료 번역 → 실패하면 크롬 내장 번역기 ══ */
+const TRS = {};
+const gtx = async (text, sl, tl) => {
+  const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=' + sl + '&tl=' + tl + '&q=' + encodeURIComponent(text));
+  if (!r.ok) throw new Error('http ' + r.status);
+  const j = await r.json();
+  return (j && j[0] || []).map(p => p && p[0] || '').join('');
+};
+const hasTranslator = () => 'Translator' in self;
+const prepTranslator = (sl, tl) => { // 클릭 안에서 불러야 모델 내려받기가 허용됨
+  const k = sl + tl;
+  if (!hasTranslator() || TRS[k]) return;
+  TRS[k] = Translator.availability({ sourceLanguage: sl, targetLanguage: tl })
+    .then(a => a === 'unavailable' ? null : Translator.create({ sourceLanguage: sl, targetLanguage: tl }))
+    .catch(() => null);
+};
+const tr = async (text, sl = 'en', tl = 'ko') => {
+  if (!text.trim()) return '';
+  try { return await gtx(text, sl, tl); }
+  catch (err) { // 구글 무료 번역이 안 될 때만 크롬 내장 번역기로
+    const t = TRS[sl + tl] && await TRS[sl + tl];
+    if (t) return await t.translate(text);
+    throw err;
+  }
+};
+const trMany = async (arr, sl = 'en', tl = 'ko') => {
+  const src = arr.map(s => String(s || '').replace(/\n+/g, ' '));
+  if (!src.some(s => s.trim())) return src;
+  try { const out = (await tr(src.join('\n'), sl, tl)).split('\n'); if (out.length === src.length) return out.map(s => s.trim()); } catch (e) {}
+  const out = []; for (const s of src) { try { out.push(await tr(s, sl, tl)); } catch (e) { out.push(s); } } return out;
+};
+
+/* ══ 내장 AI (크롬 Gemini Nano): 있으면 요약·답변·회의록에 사용 ══ */
+const LMOPT = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] };
+let lmState = 'no';
+const lmCheck = async () => {
+  if (!('LanguageModel' in self)) { lmState = 'no'; return; }
+  try { const a = await LanguageModel.availability(LMOPT); lmState = a === 'unavailable' ? 'no' : (a === 'available' ? 'yes' : 'dl'); } catch (e) { lmState = 'no'; }
+};
+const lmRun = async (sys, user, { schema, onText, signal } = {}) => {
+  const s = await LanguageModel.create({ ...LMOPT, initialPrompts: [{ role: 'system', content: sys }], signal });
+  try {
+    if (onText) { let t = ''; for await (const c of s.promptStreaming(user, { signal })) { t += c; onText(t); } return t; }
+    const out = await s.prompt(user, { signal, ...(schema ? { responseConstraint: schema } : {}) });
+    return schema ? JSON.parse(out) : out;
+  } finally { try { s.destroy(); } catch (e) {} }
+};
+const lmChunk = 9000;
+
+/* ── 시작 ── */
+$('#start').onclick = () => {
+  prepTranslator('en', 'ko'); prepTranslator('ko', 'en');
+  const me = { name: $('#fMe').value.trim(), role: $('#fMeRole').value.trim() };
+  const lang = $('#fLang').value;
+  const A = att.map(a => ({ name: a.name.trim(), role: a.role.trim() })).filter(a => a.name || a.role);
+  ls.set('mtAtt', A.length ? A : [{ name: '', role: '' }]); ls.set('mtMe', { ...me, lang });
+  const now = Date.now();
+  M = { id: 'm' + now, title: $('#fTitle').value.trim() || '영어 회의 ' + today(now), topic: $('#fTopic').value.trim(), me, att: A, lang, started: now, dur: 0, segs: [], sum: null, min: {} };
+  openLive(); saveSoon();
+};
+const emptyMsg = () => Object.assign(el('p', 'empty'), { id: 'empty', innerHTML: '시작 버튼을 누르면 받아쓰기가 시작됩니다.<br>처음 한 번은 마이크 사용 허용을 묻습니다.' });
+const openLive = () => {
+  $('#lvTitle').textContent = M.title;
+  $('#log').textContent = ''; lines.clear();
+  if (!M.segs.length) $('#log').append(emptyMsg());
+  M.segs.forEach(addLine);
+  renderSpk(); renderSum(); renderBank(); setClock(); setPlay();
+  $('#repBody').textContent = '';
+  show('live');
+  if (M.segs.some(x => x.st !== 'ok')) { M.segs.forEach(x => { if (x.st !== 'ok') { x.st = 'p'; paintKo(x); } }); pumpTr(); }
+};
+
+/* ── 화자 선택 ── */
+const spkList = () => [M.me.name || '나', ...M.att.map(a => a.name).filter(Boolean)];
+const renderSpk = () => {
+  const box = $('#spk'); box.textContent = '';
+  const L = spkList();
+  if (L.length < 2) { box.classList.add('hide'); return; }
+  box.classList.remove('hide');
+  box.append(el('span', '', '말하는 사람'));
+  ['', ...L].forEach(n => { const b = el('button', n === curSpk ? 'on' : '', n || '미지정'); b.type = 'button'; b.onclick = () => { curSpk = n; renderSpk(); }; box.append(b); });
+};
+
+/* ══ 받아쓰기: 브라우저 음성인식 (크롬·엣지) ══ */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, want = false, restartT = null, wake = null, errShown = '';
+const setPlay = () => {
+  const p = $('#play');
+  p.textContent = running ? '❚❚ 일시정지' : (M && M.segs.length ? '● 이어서' : '● 시작');
+  p.className = running ? '' : 'rec';
+  $('#dot').classList.toggle('live', running);
+};
+const elapsed = () => M.dur + (running ? (Date.now() - runFrom) / 1000 : 0);
+const setClock = () => { if (M) $('#clock').textContent = mmss(elapsed()); };
+setInterval(setClock, 1000);
+
+const lockScreen = async () => { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) {} };
+const startRec = () => {
+  rec = new SR();
+  rec.lang = M.lang; rec.interimResults = true; rec.maxAlternatives = 1;
+  rec.continuous = !isAndroid; // 안드로이드는 연속 모드에서 문장이 중복돼서 한 문장씩 다시 켬
+  rec.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) onFinal(r[0].transcript); else interim += r[0].transcript;
+    }
+    $('#interim').textContent = interim;
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { want = false; stopRun(); toast('마이크 사용이 막혀 있습니다. 주소창 왼쪽의 사이트 설정에서 마이크를 허용해 주세요.'); }
+    else if (e.error === 'network' && errShown !== 'network') { errShown = 'network'; toast('음성 인식에 인터넷 연결이 필요합니다. 연결되면 자동으로 이어집니다.'); }
+    else if (e.error === 'audio-capture') { want = false; stopRun(); toast('마이크를 찾지 못했습니다.'); }
+  };
+  rec.onstart = () => { errShown = ''; };
+  rec.onend = () => {
+    $('#interim').textContent = '';
+    if (want) { clearTimeout(restartT); restartT = setTimeout(() => { if (want) { try { startRec(); } catch (e) {} } }, 150); }
+  };
+  rec.start();
+};
+const stopRun = () => {
+  if (running) { M.dur += (Date.now() - runFrom) / 1000; running = false; }
+  flush(); saveSoon(); setPlay();
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+};
+$('#play').onclick = () => {
+  if (!SR) { toast('이 브라우저는 음성 인식을 지원하지 않습니다. 크롬이나 엣지에서 열어 주세요. 아래 칸에 직접 입력은 됩니다.'); return; }
+  if (running) { want = false; clearTimeout(restartT); try { rec && rec.stop(); } catch (e) {} stopRun(); return; }
+  want = true; running = true; runFrom = Date.now(); setPlay(); lockScreen();
+  try { startRec(); } catch (e) { want = false; stopRun(); toast('마이크를 열지 못했습니다. 다시 눌러 주세요.'); }
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && running) { lockScreen(); if (!rec) startRec(); } });
+
+const onFinal = text => {
+  text = text.trim(); if (!text) return;
+  buf += (buf ? ' ' : '') + text;
+  clearTimeout(bufT);
+  if (/[.?!]["']?\s*$/.test(buf) || buf.length > 160) flush(); else bufT = setTimeout(flush, 900);
+};
+const flush = () => {
+  clearTimeout(bufT);
+  let t = buf.trim(); buf = '';
+  if (!t || !M) return;
+  t = t.charAt(0).toUpperCase() + t.slice(1);
+  addSeg(t);
+};
+
+/* ── 문장 추가 / 표시 ── */
+const addSeg = en => {
+  const x = { t: Math.round(elapsed()), s: curSpk, en, ko: '', st: 'p' };
+  M.segs.push(x); addLine(x); pumpTr(); saveSoon();
+};
+const addLine = x => {
+  const e = $('#empty'); if (e) e.remove();
+  const log = $('#log');
+  const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  const r = el('div', 'ln');
+  const meta = el('div', 'meta');
+  meta.append(el('span', '', mmss(x.t)));
+  const who = el('button', 'who', x.s || (spkList().length > 1 ? '화자 지정' : '')); who.type = 'button';
+  who.onclick = () => { const L = ['', ...spkList()]; x.s = L[(L.indexOf(x.s) + 1) % L.length]; who.textContent = x.s || '화자 지정'; saveSoon(); };
+  if (who.textContent) meta.append(who);
+  const ko = el('div', 'ko');
+  ko.onclick = () => { if (x.st === 'e') { x.st = 'p'; paintKo(x); pumpTr(); } };
+  r.append(meta, el('div', 'en', x.en), ko); log.append(r);
+  lines.set(x, ko); paintKo(x);
+  if (stick) log.scrollTop = log.scrollHeight;
+};
+const paintKo = x => {
+  const ko = lines.get(x); if (!ko) return;
+  if (x.st === 'ok') { ko.className = 'ko'; ko.textContent = x.ko; }
+  else if (x.st === 'e') { ko.className = 'ko err'; ko.textContent = '번역 실패 · 눌러서 다시 시도'; }
+  else { ko.className = 'ko wait'; ko.textContent = '번역 중…'; }
+};
+$('#typed').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.target.value.trim()) { addSeg(e.target.value.trim()); e.target.value = ''; } };
+
+/* ── 번역 대기열: 동시에 2개까지 ── */
+let trActive = 0;
+const pumpTr = () => {
+  if (!M) return;
+  while (trActive < 2) {
+    const x = M.segs.find(s => s.st === 'p'); if (!x) return;
+    x.st = 'w'; trActive++;
+    tr(x.en).then(k => { x.ko = k.trim(); x.st = x.ko ? 'ok' : 'e'; })
+      .catch(() => { x.st = 'e'; if (!navigator.onLine) toast('인터넷 연결이 끊겨 번역하지 못했습니다. 문장을 눌러 다시 시도하세요.'); })
+      .finally(() => { trActive--; paintKo(x); saveSoon(); pumpTr(); });
+  }
+};
+
+/* ══ AI 앱으로 보내기 (내장 AI가 없을 때) ══ */
+const handoff = (box, prompt, what) => {
+  box.textContent = '';
+  const w = el('div', 'hand');
+  w.append(el('p', '', `${what}을(를) 더 잘 정리하려면, 아래 버튼으로 요청문을 복사해 쓰시는 AI 앱(ChatGPT, Gemini, Claude 등)에 붙여넣으세요.`));
+  const r = el('div', 'row');
+  const b = el('button', '', '요청문 복사'); b.type = 'button'; b.onclick = () => copy(prompt);
+  r.append(b);
+  [['ChatGPT', 'https://chatgpt.com/'], ['Gemini', 'https://gemini.google.com/app'], ['Claude', 'https://claude.ai/new']].forEach(([n, u]) => { const a = el('a', 'lnk', n + ' 열기'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; r.append(a); });
+  w.append(r); box.append(w);
+};
+
+/* ── 요약 ── */
+const list = (title, arr, fmt) => {
+  if (!arr || !arr.length) return null;
+  const f = document.createDocumentFragment(); f.append(el('h3', '', title));
+  const ul = el('ul'); arr.forEach(a => ul.append(el('li', '', fmt ? fmt(a) : String(a)))); f.append(ul); return f;
+};
+const KEY = /\b(we('ll| will| should| need to| agreed|'re going to)|let's|decid|agree|action item|deadline|due|by (monday|tuesday|wednesday|thursday|friday|next|end of|the end)|follow up|take care of|i'll|you'll|can you|could you|please send|next step|confirm)\b/i;
+const QKEY = /\?\s*$/;
+const renderSum = () => {
+  const b = $('#sumBody'); const s = M && M.sum;
+  $('#sumAt').textContent = s ? mmss(s.at) + ' 시점까지 요약' : '';
+  b.textContent = '';
+  if (!s) { b.append(el('p', 'mut', lmState === 'no' ? '"요약 갱신"을 누르면 결정·할 일로 보이는 발언과 아직 답이 없는 질문을 골라 보여줍니다.' : '"요약 갱신"을 누르면 이 기기의 내장 AI가 지금까지의 핵심, 결정 사항, 확인할 점을 정리합니다.')); return; }
+  if (s.gist) b.append(el('p', 'gist', s.gist));
+  [list('핵심 논의', s.points), list('결정 사항', s.decisions), list('할 일', s.actions, a => [a.who, a.what, a.when].filter(Boolean).map(String).join(' · ')), list('확인·질문할 점', s.open)].forEach(f => f && b.append(f));
+  if (s.kind === 'basic') {
+    [list('결정·할 일로 보이는 발언', s.keys), list('최근 질문', s.qs)].forEach(f => f && b.append(f));
+    const h = el('div'); b.append(h); handoff(h, sumPrompt(), '요약');
+  }
+};
+const sumPrompt = () => `진행 중인 영어 회의의 받아쓰기(음성 인식, 오인식 있을 수 있음)를 한국어로 요약하세요. 이름·숫자·날짜는 정확히, 추측은 하지 마세요.
+형식: 지금까지 흐름 한두 문장 / 핵심 논의 / 결정 사항 / 할 일(담당·기한) / 아직 답이 없거나 내가 확인하면 좋은 점
+
+${brief()}
+
+받아쓰기:
+${transcript(M.segs, 150000)}`;
+const basicSum = () => {
+  const pick = re => M.segs.filter(x => re.test(x.en)).slice(-8).map(x => `[${mmss(x.t)}]${x.s ? ' ' + x.s + ':' : ''} ${x.ko || x.en}`);
+  return { kind: 'basic', at: Math.round(elapsed()), keys: pick(KEY), qs: pick(QKEY).slice(-5) };
+};
+$('#sumBtn').onclick = async () => {
+  if (!M.segs.length) { toast('아직 받아쓴 내용이 없습니다.'); return; }
+  await lmCheck();
+  if (lmState === 'no') { M.sum = basicSum(); renderSum(); saveSoon(); return; }
+  const btn = $('#sumBtn'); btn.disabled = true; $('#sumAt').textContent = lmState === 'dl' ? '내장 AI를 내려받는 중… (처음 한 번)' : '정리하는 중…';
+  const schema = { type: 'object', properties: { gist: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, decisions: { type: 'array', items: { type: 'string' } }, actions: { type: 'array', items: { type: 'object', properties: { who: { type: 'string' }, what: { type: 'string' }, when: { type: 'string' } } } }, open: { type: 'array', items: { type: 'string' } } }, required: ['gist', 'points', 'decisions', 'actions', 'open'] };
+  try {
+    const r = await lmRun('You summarize live business meeting transcripts from speech recognition. Be factual and concise; never invent names, numbers or dates.',
+      `${briefEn()}\n\nTranscript so far:\n${transcript(M.segs, lmChunk)}\n\nReturn JSON: gist (1-2 sentences), points (3-6 key discussion points), decisions (only firm ones), actions (who/what/when, empty string if unknown), open (unanswered questions or things I should confirm).`, { schema });
+    const A = v => Array.isArray(v) ? v.map(String) : [];
+    const acts = (Array.isArray(r.actions) ? r.actions : []).filter(a => a && typeof a === 'object');
+    const flat = [String(r.gist || ''), ...A(r.points), ...A(r.decisions), ...acts.map(a => a.what || ''), ...A(r.open)];
+    const ko = await trMany(flat);
+    let i = 0; const take = n => ko.slice(i, i += n);
+    const gist = take(1)[0], points = take(A(r.points).length), decisions = take(A(r.decisions).length), whats = take(acts.length), open = take(A(r.open).length);
+    M.sum = { at: Math.round(elapsed()), gist, points, decisions, actions: acts.map((a, j) => ({ who: a.who || '', what: whats[j], when: a.when || '' })), open };
+  } catch (e) { toast('내장 AI로 요약하지 못해 기본 요약을 보여줍니다.'); M.sum = basicSum(); }
+  renderSum(); saveSoon(); btn.disabled = false;
+};
+
+/* ── 답변 추천 ── */
+const BANK = [
+  ['동의하기', [["That makes sense to me.", "그 말씀이 맞는 것 같습니다."], ["I agree with that approach.", "그 방식에 동의합니다."], ["That works for us.", "저희는 그렇게 해도 괜찮습니다."]]],
+  ['확인 질문', [["Just to make sure I understand, are you saying …?", "제가 제대로 이해했는지 확인하자면, …라는 말씀이신가요?"], ["Could you clarify what you mean by …?", "…가 어떤 뜻인지 조금 더 설명해 주시겠어요?"], ["What would be the timeline for this?", "일정은 어떻게 될까요?"]]],
+  ['다시 말해 달라', [["Sorry, could you say that again?", "죄송한데 다시 한 번 말씀해 주시겠어요?"], ["Could you speak a little more slowly?", "조금만 천천히 말씀해 주시겠어요?"], ["Would you mind sharing that in the chat?", "그 내용을 채팅창에 적어 주실 수 있을까요?"]]],
+  ['정중한 이견', [["I see your point, but I have a slightly different view.", "말씀은 이해하지만 저는 조금 다르게 봅니다."], ["I'm not sure that will work for us, because …", "저희에게는 어려울 것 같습니다. 왜냐하면 …"], ["Could we consider another option?", "다른 방법도 검토해 볼 수 있을까요?"]]],
+  ['시간 벌기', [["Let me check internally and get back to you.", "내부에서 확인하고 다시 말씀드리겠습니다."], ["That's a good question. Let me think about it for a moment.", "좋은 질문입니다. 잠시 생각해 보겠습니다."], ["I'll follow up with the details by email.", "자세한 내용은 메일로 다시 드리겠습니다."]]],
+  ['정리하기', [["So, to summarize, we agreed on …", "정리하면, …에 합의했습니다."], ["What are the next steps?", "다음 단계는 무엇인가요?"], ["Who will be responsible for this?", "이 일은 누가 맡나요?"]]]
+];
+const sugCard = (lab, en, ko, tip) => {
+  const c = el('div', 'sug');
+  if (lab) c.append(el('div', 'lab', lab));
+  c.append(el('div', 'say', en), el('div', 'mean', ko || ''));
+  if (tip) c.append(el('div', 'lab', tip));
+  const cp = el('button', '', '영어 복사'); cp.type = 'button'; cp.onclick = () => copy(en); c.append(cp);
+  return c;
+};
+const renderBank = () => {
+  const b = $('#bank'); b.textContent = '';
+  const h = el('div', 'row', null); h.style.margin = '22px 0 0';
+  h.append(el('h3', '', lmState === 'no' ? '자주 쓰는 회의 표현' : '자주 쓰는 회의 표현'));
+  b.append(h);
+  if (lmState !== 'no') { const g = el('button', '', '지금 대화에 맞는 답변 추천 (내장 AI)'); g.type = 'button'; g.style.width = '100%'; g.onclick = aiReplies; b.prepend(g); }
+  const seg = el('div', 'seg'); const body = el('div');
+  const pick = i => { [...seg.children].forEach((x, j) => x.classList.toggle('on', i === j)); body.textContent = ''; BANK[i][1].forEach(([en, ko]) => body.append(sugCard('', en, ko))); };
+  BANK.forEach(([n], i) => { const x = el('button', '', n); x.type = 'button'; x.onclick = () => pick(i); seg.append(x); });
+  b.append(seg, body); pick(0);
+};
+$('#repBtn').onclick = async () => {
+  const want = $('#intent').value.trim();
+  if (!want) { toast('하고 싶은 말을 한국어로 적어 주세요.'); return; }
+  const btn = $('#repBtn'), out = $('#repBody'); btn.disabled = true; out.textContent = ''; out.append(el('p', 'busy', '영어로 옮기는 중…'));
+  try {
+    const en = (await tr(want, 'ko', 'en')).trim();
+    const back = (await tr(en, 'en', 'ko').catch(() => '')).trim();
+    out.textContent = '';
+    out.append(sugCard('그대로 옮긴 영어', en, back ? '다시 한국어로: ' + back : '', '뜻이 다르게 옮겨졌다면 한국어를 조금 바꿔 다시 눌러 보세요.'));
+  } catch (e) { out.textContent = ''; toast('번역하지 못했습니다. 인터넷 연결을 확인하세요.'); }
+  btn.disabled = false;
+};
+const aiReplies = async () => {
+  const out = $('#repBody'); out.textContent = ''; out.append(el('p', 'busy', '최근 대화를 읽고 답변을 고르는 중…'));
+  const want = $('#intent').value.trim();
+  let wantEn = ''; if (want) { try { wantEn = await tr(want, 'ko', 'en'); } catch (e) {} }
+  try {
+    const schema = { type: 'object', properties: { replies: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, en: { type: 'string' } }, required: ['label', 'en'] } } }, required: ['replies'] };
+    const r = await lmRun('You help a non-native speaker reply in an English business meeting. Suggest short, polite, natural replies (1-2 sentences) that follow directly from the latest turn.',
+      `${briefEn()}\n\nRecent conversation:\n${transcript(M.segs.slice(-20), 5000) || '(none yet)'}\n\n${wantEn ? 'What I want to say: "' + wantEn + '". Give 3 ways to say it.' : 'Give 3 replies: agree/add, clarifying question, polite disagreement or condition.'}\nReturn JSON {"replies":[{"label":"2-3 word direction","en":"reply"}]}.`, { schema });
+    const reps = (r && Array.isArray(r.replies) ? r.replies : []).filter(x => x && x.en).slice(0, 4);
+    const ko = await trMany(reps.flatMap(x => [x.label || '', x.en]));
+    out.textContent = '';
+    reps.forEach((x, i) => out.append(sugCard(ko[i * 2], x.en, ko[i * 2 + 1])));
+    if (!reps.length) out.append(el('p', 'mut', '추천을 만들지 못했습니다. 다시 눌러 주세요.'));
+  } catch (e) { out.textContent = ''; toast('내장 AI로 추천하지 못했습니다. 아래 표현 모음을 써 주세요.'); }
+};
+
+/* ── 노트 탭 / 모바일 시트 ── */
+const tab = w => { $('#tSum').classList.toggle('on', w === 's'); $('#tRep').classList.toggle('on', w === 'r'); $('#pSum').classList.toggle('hide', w !== 's'); $('#pRep').classList.toggle('hide', w !== 'r'); };
+$('#tSum').onclick = () => tab('s'); $('#tRep').onclick = () => tab('r');
+$('#openSum').onclick = () => { tab('s'); $('#side').classList.add('open'); };
+$('#openRep').onclick = () => { tab('r'); $('#side').classList.add('open'); };
+$('#closeSide').onclick = () => $('#side').classList.remove('open');
+$('#scrim').onclick = () => $('#side').classList.remove('open');
+$('#fsBtn').onclick = () => { fsI = (fsI + 1) % FS.length; document.documentElement.style.setProperty('--fs', FS[fsI] + 'px'); };
+$('#enBtn').onclick = () => { const off = document.body.classList.toggle('noEn'); $('#enBtn').classList.toggle('on', !off); };
+
+/* ── 종료 → 회의록 ── */
+$('#endBtn').onclick = () => {
+  const b = $('#endBtn');
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '정말 종료?'; setTimeout(() => { delete b.dataset.sure; b.textContent = '종료'; }, 3000); return; }
+  delete b.dataset.sure; b.textContent = '종료';
+  if (running) { want = false; clearTimeout(restartT); try { rec && rec.stop(); } catch (e) {} stopRun(); }
+  flush(); M.ended = Date.now(); saveNow(); openDone();
+};
+const openDone = () => {
+  $('#side').classList.remove('open');
+  $('#dnTitle').textContent = M.title;
+  $('#dnMeta').textContent = today(M.started) + ' · ' + mmss(M.dur) + ' · ' + M.segs.length + '문장' + (M.att.length ? ' · 참석 ' + (M.att.length + 1) + '명' : '');
+  const tx = $('#tx'); tx.textContent = '';
+  if (!M.segs.length) tx.append(el('p', 'mut', '받아쓴 내용이 없습니다.'));
+  M.segs.forEach(x => { const r = el('div', 'ln'); r.append(el('div', 'meta', mmss(x.t) + (x.s ? ' · ' + x.s : '')), el('div', 'en', x.en)); if (x.ko) r.append(el('div', 'ko', x.ko)); tx.append(r); });
+  renderMin(M.min[minLang] || ''); $('#minHand').textContent = '';
+  show('done'); document.getElementById('done').scrollTop = 0;
+};
+$('#back').onclick = () => { minCtl && minCtl.abort(); M = null; show('home'); loadHist(); };
+document.querySelectorAll('#langSeg button').forEach(b => b.onclick = () => {
+  minLang = b.dataset.l; document.querySelectorAll('#langSeg button').forEach(x => x.classList.toggle('on', x === b));
+  renderMin(M.min[minLang] || ''); $('#minHand').textContent = '';
+});
+const inline = (p, s) => s.split('**').forEach((part, i) => p.append(i % 2 ? el('b', '', part) : document.createTextNode(part)));
+const renderMin = md => {
+  const box = $('#mins'); box.textContent = '';
+  if (!md) { box.append(el('p', 'mut', '"회의록 작성"을 누르면 개요, 참석자, 결정·할 일로 보이는 발언, 전체 대화를 정리합니다.' + (lmState !== 'no' ? ' 이 기기의 내장 AI가 요약과 액션아이템도 씁니다.' : ''))); $('#minBtn').textContent = '회의록 작성'; return; }
+  $('#minBtn').textContent = '다시 작성';
+  let ul = null;
+  md.split('\n').forEach(raw => {
+    const l = raw.trimEnd();
+    const li = l.match(/^\s*[-*•]\s+(.*)/);
+    if (li) { if (!ul) { ul = el('ul'); box.append(ul); } const e = el('li'); inline(e, li[1]); ul.append(e); return; }
+    ul = null;
+    if (!l.trim()) return;
+    const h = l.match(/^(#{1,4})\s+(.*)/);
+    if (h) { box.append(el(h[1].length <= 2 ? 'h3' : 'h4', '', h[2].replace(/\*\*/g, ''))); return; }
+    const p = el('p'); inline(p, l); box.append(p);
+  });
+};
+const minPrompt = lang => `아래 영어 회의 받아쓰기로 공식 회의록을 ${{ ko: '한국어로', en: '영어로', both: '한국어로 먼저 쓰고, 이어서 같은 내용을 영어로' }[lang]} 작성하세요.
+- 음성 인식이라 오인식이 있을 수 있으니 문맥으로 바로잡되, 없는 내용은 지어내지 마세요. 불확실하면 "(확인 필요)".
+- 섹션: 회의 개요(일시·제목·참석자) / 요약(3줄) / 주요 논의 내용 / 결정 사항 / 액션아이템(담당자·할 일·기한) / 미해결 사항 및 다음 단계.
+
+${brief()}
+일시: ${today(M.started)} (진행 ${mmss(M.dur)})
+
+받아쓰기:
+${transcript(M.segs, 200000)}`;
+const basicMin = lang => {
+  const K = lang === 'en';
+  const who = x => x.s ? x.s + ': ' : '';
+  const txt = x => lang === 'en' ? x.en : lang === 'ko' ? (x.ko || x.en) : x.en + (x.ko ? '\n  ' + x.ko : '');
+  const keys = M.segs.filter(x => KEY.test(x.en));
+  const L = [`# ${M.title}`, '', K ? '## Overview' : '## 회의 개요',
+    `- ${K ? 'Date' : '일시'}: ${today(M.started)} (${K ? 'duration' : '진행'} ${mmss(M.dur)})`,
+    `- ${K ? 'Attendees' : '참석자'}: ${[M.me.name ? M.me.name + (M.me.role ? ' (' + M.me.role + ')' : '') : (K ? 'me' : '나'), ...M.att.map(a => a.name + (a.role ? ' (' + a.role + ')' : ''))].join(', ')}`];
+  if (M.topic) L.push(`- ${K ? 'Topic' : '주제'}: ${M.topic}`);
+  L.push('', K ? '## Possible decisions & action items (auto-picked, please verify)' : '## 결정·할 일로 보이는 발언 (자동 추출, 확인 필요)');
+  if (!keys.length) L.push(K ? 'None found.' : '찾지 못했습니다.');
+  keys.forEach(x => L.push(`- [${mmss(x.t)}] ${who(x)}${lang === 'both' ? x.en + ' / ' + (x.ko || '') : txt(x)}`));
+  L.push('', K ? '## Full discussion' : '## 전체 대화');
+  M.segs.forEach(x => L.push(`- [${mmss(x.t)}] ${who(x)}${lang === 'both' ? x.en + ' / ' + (x.ko || '') : txt(x)}`));
+  return L.join('\n');
+};
+const aiMin = async (lang, signal) => {
+  const box = $('#mins');
+  const sys = 'You write formal, accurate meeting minutes from speech-recognition transcripts. Fix obvious recognition errors from context but never invent facts; mark uncertain items "(to confirm)". Use Markdown: # title, ## sections, "- " bullets, no tables.';
+  let src = transcript(M.segs);
+  if (src.length > lmChunk) { // 길면 나눠서 메모를 만든 뒤 합침
+    const parts = []; for (let i = 0; i < src.length; i += lmChunk) parts.push(src.slice(i, i + lmChunk));
+    const notes = [];
+    for (let i = 0; i < parts.length; i++) {
+      box.textContent = ''; box.append(el('p', 'busy', `긴 회의라 나눠서 읽는 중… (${i + 1}/${parts.length})`));
+      notes.push(await lmRun('You take concise, factual notes of meeting transcript excerpts.', `Excerpt ${i + 1}/${parts.length}:\n${parts[i]}\n\nWrite bullet notes: topics discussed, decisions, action items (who/what/when), open questions. Keep names and numbers exact.`, { signal }));
+    }
+    src = 'Notes from each part of the meeting:\n' + notes.join('\n\n');
+  }
+  const en = await lmRun(sys, `${briefEn()}\nDate: ${today(M.started)} (duration ${mmss(M.dur)})\n\n${src}\n\nWrite the minutes with sections: Overview (date, title, attendees) / Summary (3 lines) / Key discussion / Decisions / Action items (owner · task · due) / Open issues & next steps.`, { signal, onText: t => lang === 'en' ? renderMin(t) : renderMin(t) });
+  if (lang === 'en') return en;
+  box.prepend(el('p', 'busy', '한국어로 옮기는 중…'));
+  const rows = en.split('\n').map(l => { const m = l.match(/^(\s*(?:#{1,4}|[-*•])\s+)?(.*)$/); return [m[1] || '', m[2]]; });
+  const ko = await trMany(rows.map(r => r[1].replace(/\*\*/g, '')));
+  const koMd = rows.map((r, i) => r[1].trim() ? r[0] + ko[i] : '').join('\n');
+  return lang === 'ko' ? koMd : koMd + '\n\n---\n\n' + en;
+};
+$('#minBtn').onclick = async () => {
+  if (!M.segs.length) { toast('받아쓴 내용이 없습니다.'); return; }
+  const lang = minLang;
+  await lmCheck();
+  if (lmState === 'no') {
+    M.min[lang] = basicMin(lang); renderMin(M.min[lang]); saveSoon();
+    handoff($('#minHand'), minPrompt(lang), '회의록 요약과 액션아이템');
+    return;
+  }
+  minCtl = new AbortController();
+  $('#minBtn').disabled = true; $('#minStop').classList.remove('hide');
+  const box = $('#mins'); box.textContent = ''; box.append(el('p', 'busy', lmState === 'dl' ? '내장 AI를 내려받는 중… (처음 한 번, 몇 분 걸릴 수 있습니다)' : '회의 전체를 읽고 정리하는 중…'));
+  try { const md = await aiMin(lang, minCtl.signal); M.min[lang] = md; renderMin(md); saveSoon(); }
+  catch (e) {
+    if (e && e.name === 'AbortError') renderMin(M.min[lang] || '');
+    else { toast('내장 AI로 쓰지 못해 기본 회의록을 만들었습니다.'); M.min[lang] = basicMin(lang); renderMin(M.min[lang]); handoff($('#minHand'), minPrompt(lang), '회의록 요약과 액션아이템'); }
+  }
+  $('#minBtn').disabled = false; $('#minStop').classList.add('hide');
+};
+$('#minStop').onclick = () => minCtl && minCtl.abort();
+$('#minCopy').onclick = () => { const t = M.min[minLang]; if (t) copy(t); else toast('먼저 회의록을 작성하세요.'); };
+$('#txCopy').onclick = () => copy(`${M.title}\n${today(M.started)}\n\n` + M.segs.map(x => txLine(x) + (x.ko ? '\n    → ' + x.ko : '')).join('\n'));
+
+/* ── 복사 ── */
+const copy = t => {
+  const fallback = () => { $('#copyTa').value = t; $('#copyDlg').showModal(); $('#copyTa').select(); };
+  try { navigator.clipboard.writeText(t).then(() => toast('복사했습니다.'), fallback); } catch (e) { fallback(); }
+};
+$('#copyClose').onclick = () => $('#copyDlg').close();
+
+/* ── 저장: 이 브라우저 안 (localStorage) ── */
+let saveT = null;
+const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 1500); };
+const saveNow = () => {
+  clearTimeout(saveT);
+  if (!M) return;
+  const full = { ...M, dur: Math.round(elapsed()), segs: M.segs.map(x => ({ t: x.t, s: x.s, en: x.en, ko: x.ko, st: x.st === 'ok' ? 'ok' : 'p' })) };
+  const idx = (ls.get('mtList') || []).filter(m => m.id !== M.id);
+  idx.unshift({ id: M.id, title: M.title, started: M.started, dur: full.dur, n: M.segs.length, hasMin: Object.keys(M.min).length > 0, ended: M.ended || 0 });
+  if (!ls.set('mt:' + M.id, full) || !ls.set('mtList', idx)) toast('저장 공간이 부족합니다. 지난 회의를 몇 개 지워 주세요.');
+};
+addEventListener('pagehide', saveNow);
+
+/* ── 지난 회의 ── */
+const loadHist = () => {
+  const box = $('#hist'); box.textContent = '';
+  const ms = (ls.get('mtList') || []).sort((a, b) => b.started - a.started);
+  if (!ms.length) { box.append(el('p', 'mut', '저장된 회의가 없습니다. 회의를 하면 여기에 쌓입니다.')); return; }
+  ms.forEach(m => {
+    const r = el('div', 'hrow');
+    const o = el('button', 'open'); o.type = 'button';
+    o.append(el('b', '', m.title), el('small', '', today(m.started) + ' · ' + mmss(m.dur || 0) + ' · ' + (m.n || 0) + '문장' + (m.hasMin ? ' · 회의록 있음' : m.ended ? '' : ' · 진행 중')));
+    o.onclick = () => {
+      const full = ls.get('mt:' + m.id);
+      if (!full) { toast('회의를 불러오지 못했습니다.'); return; }
+      M = { ...full, att: full.att || [], me: full.me || {}, min: full.min || {}, segs: full.segs || [] };
+      if (!M.ended) { openLive(); toast('끝내지 않은 회의입니다. 이어서 진행할 수 있습니다.'); } else openDone();
+    };
+    const d = el('button', 'del', '삭제'); d.type = 'button';
+    d.onclick = () => {
+      if (!d.classList.contains('sure')) { d.classList.add('sure'); d.textContent = '정말 삭제'; setTimeout(() => { d.classList.remove('sure'); d.textContent = '삭제'; }, 3000); return; }
+      ls.del('mt:' + m.id); ls.set('mtList', (ls.get('mtList') || []).filter(x => x.id !== m.id)); r.remove();
+      if (!$('#hist .hrow')) loadHist();
+    };
+    r.append(o, d); box.append(r);
+  });
+};
+
+/* ── 이 기기에서 쓸 수 있는 기능 안내 ── */
+const note = t => { const n = $('#capNote'); n.textContent = t; n.classList.remove('hide'); };
+if (!SR) note('이 브라우저는 음성 인식을 지원하지 않습니다. PC나 안드로이드의 크롬 또는 엣지에서 열어 주세요. 직접 입력은 가능합니다.');
+else if (!window.isSecureContext) note('음성 인식은 https 주소나 내 PC에서 연 파일에서만 동작합니다.');
+lmCheck().then(() => {
+  $('#engine').textContent = '번역: 구글 무료 번역' + (hasTranslator() ? ' (안 되면 크롬 내장 번역기)' : '') + ' · 요약·회의록: ' + (lmState === 'no' ? '기본 정리 (AI 앱으로 보내기 가능)' : '이 기기의 내장 AI');
+});
+loadHist();
+}
+</script>
+</body>
+</html>
