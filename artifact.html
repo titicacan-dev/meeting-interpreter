@@ -175,6 +175,11 @@ dialog textarea{height:40vh;font-size:14px}
   .seg button{flex:1}
   #mins h3{font-size:19px}
 }
+#langBtn{flex:none;font-size:14px;padding:0 12px}
+#langBtn.kon{background:var(--blu);border-color:var(--blu);color:#fff}
+.meta .kr{font-size:12px;padding:0 6px;border:1px solid var(--line);border-radius:6px}
+body.koMtg .meta .kr,body.koMtg #enBtn,body.koMtg #tRep,body.koMtg #openRep{display:none}
+@media (max-width:600px){#langBtn{min-height:52px;padding:0 10px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -184,7 +189,7 @@ dialog textarea{height:40vh;font-size:14px}
   <div class="pad homeGrid">
     <div>
       <h1>영어회의 통역</h1>
-      <p class="lead">영어로 말하는 내용을 받아쓰고, 문장마다 한국어 번역을 바로 아래에 보여줍니다. 회의 중에는 요약과 답변 추천을, 끝나면 회의록을 만들어 줍니다.</p>
+      <p class="lead">영어로 말하는 내용을 받아쓰고, 문장마다 한국어 번역을 바로 아래에 보여줍니다. 회의 중에는 요약과 답변 추천을, 끝나면 회의록을 만들어 줍니다. 회의 언어를 한국어로 고르면 한국어 회의도 받아써서 회의록으로 정리합니다.</p>
       <label>회의 제목<input id="fTitle" placeholder="예: 3분기 공급 일정 회의"></label>
       <label>주제 · 자주 나오는 용어 <span class="opt">선택</span><textarea id="fTopic" rows="2" placeholder="예: 납기 조정, PO, yield, ramp-up"></textarea></label>
       <div class="two">
@@ -193,8 +198,9 @@ dialog textarea{height:40vh;font-size:14px}
       </div>
       <div class="attHead"><span>참석자 <span class="opt">선택 · 이름과 소속/역할</span></span><button id="addAtt" type="button">+ 추가</button></div>
       <div id="attList"></div>
-      <label>억양<select id="fLang">
-        <option value="en-US">미국 영어</option><option value="en-GB">영국 영어</option>
+      <label>회의 언어 · 억양<select id="fLang">
+        <option value="ko-KR">한국어 회의 (번역 없이 기록·정리)</option>
+        <option value="en-US" selected>미국 영어</option><option value="en-GB">영국 영어</option>
         <option value="en-AU">호주 영어</option><option value="en-IN">인도 영어</option><option value="en">기타 영어</option>
       </select></label>
       <button id="start" class="pri go" type="button">회의 시작</button>
@@ -227,7 +233,8 @@ dialog textarea{height:40vh;font-size:14px}
       <div id="interim"></div>
       <div class="dock">
         <button id="play" class="rec" type="button">● 시작</button>
-        <div id="typedWrap" style="flex:1;display:flex;gap:8px"><input id="typed" placeholder="직접 입력 (영어 문장, Enter)"></div>
+        <div id="typedWrap" style="flex:1;display:flex;gap:8px"><input id="typed" placeholder="직접 입력 (영어·한국어, Enter)"></div>
+        <button id="langBtn" type="button">영어 인식</button>
         <div class="sheetBtns"><button id="openSum" type="button">요약</button><button id="openRep" type="button">답변 추천</button></div>
       </div>
     </div>
@@ -283,6 +290,9 @@ const show = id => document.querySelectorAll('.view').forEach(v => v.classList.t
 let D = null, S = null, DB = null, UID = null, aiOff = false;
 let M = null, running = false, runFrom = 0, buf = '', bufT = null, curSpk = '', fsI = 1, trBusy = false, trHoldUntil = 0, minLang = 'ko', minCtl = null;
 const FS = [16, 19, 22, 26];
+const koMtg = () => M && M.lang === 'ko-KR';
+const isKo = s => /[가-힣]/.test(s);
+let recLang = 'en';
 const CH = 40;
 const dirty = new Set();
 const lines = new Map();
@@ -318,16 +328,18 @@ $('#start').onclick = () => {
   const A = att.map(a => ({ name: a.name.trim(), role: a.role.trim() })).filter(a => a.name || a.role);
   ls.set('mtAtt', A.length ? A : [{ name: '', role: '' }]); ls.set('mtMe', { ...me, lang });
   const now = Date.now();
-  M = { id: 'm' + now, title: $('#fTitle').value.trim() || '영어 회의 ' + today(now), topic: $('#fTopic').value.trim(), me, att: A, lang, started: now, dur: 0, segs: [], sum: null, min: {} };
+  M = { id: 'm' + now, title: $('#fTitle').value.trim() || (lang === 'ko-KR' ? '회의 ' : '영어 회의 ') + today(now), topic: $('#fTopic').value.trim(), me, att: A, lang, started: now, dur: 0, segs: [], sum: null, min: {} };
   openLive();
   saveSoon();
 };
 const openLive = () => {
   $('#lvTitle').textContent = M.title;
   $('#log').textContent = ''; lines.clear();
-  if (!M.segs.length) $('#log').append(Object.assign(el('p', 'empty'), { id: 'empty', innerHTML: '시작 버튼을 누르면 받아쓰기가 시작됩니다.<br>처음 한 번은 마이크와 Claude 사용 허용을 묻습니다.' }));
+  if (!M.segs.length) $('#log').append(Object.assign(el('p', 'empty'), { id: 'empty', innerHTML: koMtg() ? '시작 버튼을 누르면 한국어 받아쓰기가 시작됩니다.<br>처음 한 번은 마이크와 Claude 사용 허용을 묻습니다.<br>영어로 말할 때는 아래 "한국어 인식" 버튼을 눌러 바꾸면 번역도 함께 보여줍니다.' : '시작 버튼을 누르면 받아쓰기가 시작됩니다.<br>처음 한 번은 마이크와 Claude 사용 허용을 묻습니다.<br>한국어로 말할 때는 아래 "영어 인식" 버튼을 눌러 바꾸세요.' }));
   M.segs.forEach(addLine);
   renderSpk(); renderSum(); setClock(); setPlay();
+  recLang = M.recLang || (koMtg() ? 'ko' : 'en'); setLangBtn();
+  document.body.classList.toggle('koMtg', koMtg());
   show('live');
 };
 
@@ -356,10 +368,20 @@ const clockT = setInterval(setClock, 1000);
 $('#play').onclick = () => {
   if (!D) { toast('이 브라우저에서는 받아쓰기를 쓸 수 없습니다. PC나 안드로이드의 크롬/엣지에서 열거나, 아래 칸에 직접 입력하세요.'); return; }
   if (running || D.active()) { D.stop().catch(() => {}); return; }
-  D.start({ language: M.lang }).catch(e => {
+  startD();
+};
+const recLangCode = () => recLang === 'ko' ? 'ko-KR' : (koMtg() ? 'en-US' : M.lang);
+const startD = () => {
+  D.start({ language: recLangCode() }).catch(e => {
     const msg = { not_granted: '마이크 사용이 허용되지 않았습니다. 이 페이지의 권한 메뉴에서 받아쓰기를 켜 주세요.', dismissed: '허용 창이 닫혔습니다. 다시 눌러 주세요.', unavailable: '이 언어 또는 계정에서는 받아쓰기를 쓸 수 없습니다.', rate_limited: '받아쓰기가 다른 곳에서 사용 중입니다. 잠시 후 다시 눌러 주세요.', no_gesture: '버튼을 다시 눌러 주세요.' }[e && e.code];
     if (msg) toast(msg); else if (e && e.code !== 'stopped') toast('마이크를 열지 못했습니다. 다시 시도해 주세요.');
   });
+};
+const setLangBtn = () => { const b = $('#langBtn'); b.textContent = recLang === 'ko' ? '한국어 인식' : '영어 인식'; b.classList.toggle('kon', recLang === 'ko'); b.title = '눌러서 ' + (recLang === 'ko' ? '영어' : '한국어') + ' 인식으로 바꾸기'; };
+$('#langBtn').onclick = () => {
+  recLang = recLang === 'ko' ? 'en' : 'ko'; M.recLang = recLang; saveSoon(); setLangBtn();
+  toast((recLang === 'ko' ? '한국어' : '영어') + '로 알아듣습니다.' + (recLang === 'ko' ? ' 한국어는 번역 없이 그대로 기록됩니다.' : ''));
+  if (D && D.active()) { flush(); D.stop().catch(() => {}); startD(); } // 같은 클릭 안에서 새 언어로 다시 시작
 };
 const onState = ({ state, reason }) => {
   const on = state === 'listening';
@@ -373,6 +395,7 @@ const onState = ({ state, reason }) => {
   setPlay();
 };
 const onFinal = ({ text }) => {
+  if (buf.trim() && text.trim() && isKo(buf) !== isKo(text)) flush(); // 언어가 바뀌면 문장을 나눔
   buf += text;
   clearTimeout(bufT);
   if (/[.?!]["']?\s*$/.test(buf) || buf.length > 200) flush(); else bufT = setTimeout(flush, 1400);
@@ -386,7 +409,7 @@ const flush = () => {
 
 /* ── 문장 추가 / 표시 ── */
 const addSeg = en => {
-  const x = { t: Math.round(elapsed()), s: curSpk, en, ko: '', st: 'p' };
+  const x = isKo(en) ? { t: Math.round(elapsed()), s: curSpk, en, ko: en, st: 'ok', l: 'ko' } : { t: Math.round(elapsed()), s: curSpk, en, ko: '', st: 'p' };
   M.segs.push(x); dirty.add(Math.floor((M.segs.length - 1) / CH));
   addLine(x);
   pumpTr();
@@ -404,7 +427,8 @@ const addLine = x => {
   const en = el('div', 'en', x.en);
   const ko = el('div', 'ko');
   ko.onclick = () => { if (x.st === 'e') { x.st = 'p'; paintKo(x); pumpTr(true); } };
-  r.append(meta, en, ko); log.append(r);
+  if (x.l === 'ko') { meta.append(el('span', 'kr', '한국어')); r.append(meta, ko); } else r.append(meta, en, ko);
+  log.append(r);
   lines.set(x, ko); paintKo(x);
   if (stick) log.scrollTop = log.scrollHeight;
 };
@@ -482,7 +506,8 @@ $('#sumBtn').onclick = async () => {
   if (!S || aiOff) { toast('Claude를 쓸 수 없어 요약할 수 없습니다.'); return; }
   if (!M.segs.length) { toast('아직 받아쓴 내용이 없습니다.'); return; }
   const btn = $('#sumBtn'); btn.disabled = true; $('#sumAt').textContent = '정리하는 중…';
-  const prompt = `진행 중인 영어 회의의 받아쓰기(음성 인식, 오인식 있을 수 있음)를 한국어로 요약하세요. 이름·숫자·날짜는 정확히, 추측은 하지 마세요.
+  const prompt = `진행 중인 ${koMtg() ? '' : '영어 '}회의의 받아쓰기(음성 인식, 오인식 있을 수 있음)를 한국어로 요약하세요. 이름·숫자·날짜는 정확히, 추측은 하지 마세요.
+(받아쓰기에는 영어 발언과 한국어 발언이 섞여 있을 수 있습니다. 한국어 발언도 똑같이 반영하세요.)
 
 ${brief()}
 
@@ -559,7 +584,7 @@ const openDone = () => {
   $('#dnMeta').textContent = today(M.started) + ' · ' + mmss(M.dur) + ' · ' + M.segs.length + '문장' + (M.att.length ? ' · 참석 ' + (M.att.length + 1) + '명' : '');
   const tx = $('#tx'); tx.textContent = '';
   if (!M.segs.length) tx.append(el('p', 'mut', '받아쓴 내용이 없습니다.'));
-  M.segs.forEach(x => { const r = el('div', 'ln'); r.append(el('div', 'meta', mmss(x.t) + (x.s ? ' · ' + x.s : '')), el('div', 'en', x.en)); if (x.ko) r.append(el('div', 'ko', x.ko)); tx.append(r); });
+  M.segs.forEach(x => { const r = el('div', 'ln'); r.append(el('div', 'meta', mmss(x.t) + (x.s ? ' · ' + x.s : '') + (x.l === 'ko' && !koMtg() ? ' · 한국어' : ''))); if (x.l !== 'ko') r.append(el('div', 'en', x.en)); if (x.ko) r.append(el('div', 'ko', x.ko)); tx.append(r); });
   renderMin(M.min[minLang] || '');
   show('done'); document.getElementById('done').scrollTop = 0;
 };
@@ -590,7 +615,8 @@ $('#minBtn').onclick = async () => {
   if (!M.segs.length) { toast('받아쓴 내용이 없습니다.'); return; }
   const lang = minLang;
   const L = { ko: '한국어', en: '영어(English)', both: '한국어로 먼저 쓰고, 이어서 같은 내용을 영어로' }[lang];
-  const prompt = `아래 영어 회의 받아쓰기로 공식 회의록을 ${L} 작성하세요.
+  const prompt = `아래 ${koMtg() ? '' : '영어 '}회의 받아쓰기로 공식 회의록을 ${L} 작성하세요.
+- 받아쓰기에는 영어 발언과 한국어 발언이 섞여 있을 수 있습니다. 한국어 발언도 똑같이 반영하세요.
 - 받아쓰기는 음성 인식이라 오인식이 있을 수 있으니 문맥과 참석자 정보로 바로잡되, 없는 내용을 지어내지 마세요. 불확실한 부분은 "(확인 필요)"로 표시하세요.
 - 화자 표시가 없는 줄은 누가 말했는지 단정하지 마세요.
 - 형식: Markdown. 제목은 #, 섹션은 ##, 목록은 "- ". 표는 쓰지 마세요.
@@ -616,7 +642,7 @@ ${transcript(M.segs, 200000)}`;
 };
 $('#minStop').onclick = () => minCtl && minCtl.abort();
 $('#minCopy').onclick = () => { const t = M.min[minLang]; if (t) copy(t); else toast('먼저 회의록을 작성하세요.'); };
-$('#txCopy').onclick = () => copy(`${M.title}\n${today(M.started)}\n\n` + M.segs.map(x => txLine(x) + (x.ko ? '\n    → ' + x.ko : '')).join('\n'));
+$('#txCopy').onclick = () => copy(`${M.title}\n${today(M.started)}\n\n` + M.segs.map(x => txLine(x) + (x.ko && x.l !== 'ko' ? '\n    → ' + x.ko : '')).join('\n'));
 
 /* ── 복사 ── */
 const copy = t => {
@@ -634,11 +660,11 @@ const saveNow = async () => {
   saving = true;
   const mid = M.id;
   try {
-    const meta = { id: mid, title: M.title, topic: M.topic, me: M.me, att: M.att, lang: M.lang, started: M.started, dur: Math.round(elapsed()), n: M.segs.length, sum: M.sum, min: M.min, ended: M.ended || 0 };
+    const meta = { id: mid, recLang: M.recLang || '', title: M.title, topic: M.topic, me: M.me, att: M.att, lang: M.lang, started: M.started, dur: Math.round(elapsed()), n: M.segs.length, sum: M.sum, min: M.min, ended: M.ended || 0 };
     await DB.collection('data/users/' + UID).doc(mid).set(meta);
     for (const k of [...dirty]) {
       dirty.delete(k);
-      const segs = M.segs.slice(k * CH, k * CH + CH).map(x => ({ t: x.t, s: x.s, en: x.en, ko: x.ko, st: x.st === 'ok' ? 'ok' : 'e' }));
+      const segs = M.segs.slice(k * CH, k * CH + CH).map(x => ({ t: x.t, s: x.s, en: x.en, ko: x.ko, st: x.st === 'ok' ? 'ok' : 'e', ...(x.l ? { l: x.l } : {}) }));
       await DB.collection('data/users/' + UID + '/lists/' + mid).doc('c' + String(k).padStart(3, '0')).set({ k, segs });
     }
   } catch (e) { toast('저장하지 못했습니다. 잠시 후 다시 저장합니다.'); saving = false; saveSoon(); return; }
