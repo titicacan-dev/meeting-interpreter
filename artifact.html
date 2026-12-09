@@ -175,6 +175,9 @@ dialog textarea{height:40vh;font-size:14px}
   .seg button{flex:1}
   #mins h3{font-size:19px}
 }
+#bank h3{margin:26px 0 0}
+#bank .seg{margin:10px 0 0}
+#bank .seg button{min-height:36px;font-size:13px;padding:0 10px;flex:none}
 #langBtn{flex:none;font-size:14px;padding:0 12px}
 #langBtn.kon{background:var(--blu);border-color:var(--blu);color:#fff}
 .meta .kr{font-size:12px;padding:0 6px;border:1px solid var(--line);border-radius:6px}
@@ -248,6 +251,7 @@ body.koMtg .meta .kr,body.koMtg #enBtn,body.koMtg #tRep,body.koMtg #openRep{disp
         <label>하고 싶은 말 <span class="opt">선택 · 한국어로 적으면 영어로 다듬어 줍니다</span><textarea id="intent" rows="2" placeholder="예: 납기를 2주 미룰 수 있는지 정중하게 묻고 싶다"></textarea></label>
         <button id="repBtn" class="pri" type="button" style="width:100%">답변 추천 받기</button>
         <div id="repBody"></div>
+        <div id="bank"></div>
       </div>
     </aside>
     <div id="scrim" class="scrim"></div>
@@ -558,6 +562,34 @@ JSON 하나만 답하세요: {"replies":[{"label":"방향 (한국어 2~5자)","e
   } catch (e) { out.textContent = ''; aiErr(e, '답변 추천'); }
   btn.disabled = false;
 };
+
+/* ── 자주 쓰는 회의 표현 (Claude 없이도 바로 사용) ── */
+const BANK = [
+  ['동의하기', [["That makes sense to me.", "그 말씀이 맞는 것 같습니다."], ["I agree with that approach.", "그 방식에 동의합니다."], ["That works for us.", "저희는 그렇게 해도 괜찮습니다."]]],
+  ['확인 질문', [["Just to make sure I understand, are you saying …?", "제가 제대로 이해했는지 확인하자면, …라는 말씀이신가요?"], ["Could you clarify what you mean by …?", "…가 어떤 뜻인지 조금 더 설명해 주시겠어요?"], ["What would be the timeline for this?", "일정은 어떻게 될까요?"]]],
+  ['다시 말해 달라', [["Sorry, could you say that again?", "죄송한데 다시 한 번 말씀해 주시겠어요?"], ["Could you speak a little more slowly?", "조금만 천천히 말씀해 주시겠어요?"], ["Would you mind sharing that in the chat?", "그 내용을 채팅창에 적어 주실 수 있을까요?"]]],
+  ['정중한 이견', [["I see your point, but I have a slightly different view.", "말씀은 이해하지만 저는 조금 다르게 봅니다."], ["I'm not sure that will work for us, because …", "저희에게는 어려울 것 같습니다. 왜냐하면 …"], ["Could we consider another option?", "다른 방법도 검토해 볼 수 있을까요?"]]],
+  ['시간 벌기', [["Let me check internally and get back to you.", "내부에서 확인하고 다시 말씀드리겠습니다."], ["That's a good question. Let me think about it for a moment.", "좋은 질문입니다. 잠시 생각해 보겠습니다."], ["I'll follow up with the details by email.", "자세한 내용은 메일로 다시 드리겠습니다."]]],
+  ['정리하기', [["So, to summarize, we agreed on …", "정리하면, …에 합의했습니다."], ["What are the next steps?", "다음 단계는 무엇인가요?"], ["Who will be responsible for this?", "이 일은 누가 맡나요?"]]]
+];
+const renderBank = () => {
+  const b = $('#bank'); b.textContent = '';
+  b.append(el('h3', '', '자주 쓰는 회의 표현'));
+  const seg = el('div', 'seg'), body = el('div');
+  const pick = i => {
+    [...seg.children].forEach((x, j) => x.classList.toggle('on', i === j));
+    body.textContent = '';
+    BANK[i][1].forEach(([en, ko]) => {
+      const c = el('div', 'sug');
+      c.append(el('div', 'say', en), el('div', 'mean', ko));
+      const cp = el('button', '', '영어 복사'); cp.type = 'button'; cp.onclick = () => copy(en); c.append(cp);
+      body.append(c);
+    });
+  };
+  BANK.forEach(([n], i) => { const x = el('button', '', n); x.type = 'button'; x.onclick = () => pick(i); seg.append(x); });
+  b.append(seg, body); pick(0);
+};
+renderBank();
 
 /* ── 노트 탭 / 모바일 시트 ── */
 const tab = w => { $('#tSum').classList.toggle('on', w === 's'); $('#tRep').classList.toggle('on', w === 'r'); $('#pSum').classList.toggle('hide', w !== 's'); $('#pRep').classList.toggle('hide', w !== 'r'); };
